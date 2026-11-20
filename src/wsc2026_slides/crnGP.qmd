@@ -1,0 +1,72 @@
+```{python}
+from hetgpy import crnGP, hetGP
+import numpy as np
+import seaborn as sns
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.stats import norm
+plt.rcParams['font.family'] = 'Arial'
+plt.rcParams['font.size'] = 14
+nx = 20
+x = np.linspace(0,2*np.pi,nx)
+ngrid = 100
+xg = np.linspace(0,2*np.pi,ngrid)
+w = 0.5
+def sim(x,seed):
+    if seed == 1:
+        return x*np.sin(w * x)
+    if seed == 2:
+        return x*np.sin(w * x+ np.pi)
+    if seed == 3:
+        return x*np.sin(w * x) + 3 
+
+X = np.concatenate(
+    [x.reshape(-1,1) for i in range(3)],axis=0
+)
+seeds = np.repeat([1,2,3],nx).reshape(-1,1)
+X = np.concatenate([X,seeds],axis=1)
+Y = []
+for row in X:
+    Y.append(sim(x=row[0],seed=row[-1]))
+
+Y = np.array(Y)
+
+df = pd.DataFrame(X,columns=['x','s'])
+df['seed'] = 'Seed: ' + df['s'].astype(int).astype(str)
+df['y'] = Y
+
+crn = crnGP()
+crn.mle(X=df[['x','s']].values,Z=df['y'].values,covtype='Gaussian')
+
+het = hetGP()
+het.mle(X=df[['x']].values,Z=df['y'].values,covtype='Gaussian')
+
+# predict
+Xg = xg.reshape(-1,1)
+het_preds = het.predict(Xg)
+fig, ax = plt.subplots()
+color_map = {'Seed: 1':'tab:blue',
+    'Seed: 2':'tab:orange',
+    'Seed: 3':'tab:green'
+}
+
+sns.scatterplot(df,x='x',y='y',hue='seed',palette=color_map)
+ax.plot(xg,het_preds['mean'],color='gray',label='hetGP')
+lower = norm.ppf(0.025,het_preds['mean'],(het_preds['sd2'] + het_preds['nugs'])**0.5)
+upper = norm.ppf(0.975,het_preds['mean'],(het_preds['sd2'] + het_preds['nugs'])**0.5)
+ax.plot(xg,lower,color='gray',linestyle='dashed')
+ax.plot(xg,upper,color='gray',linestyle='dashed')
+for s in [1,2,3]:
+    xs = np.concatenate([xg.reshape(-1,1),np.full(fill_value=s,shape=(len(xg),1))],axis=1)
+    crn_preds = crn.predict(xs)
+    lower = norm.ppf(0.025,crn_preds['mean'],(crn_preds['sd2'] + crn_preds['nugs'])**0.5)
+    upper = norm.ppf(0.975,crn_preds['mean'],(crn_preds['sd2'] + crn_preds['nugs'])**0.5)
+    kws = dict(color=color_map[f'Seed: {s}'],label=None) 
+    ax.plot(xg,crn_preds['mean'],**kws)
+    ax.plot(xg,lower,linestyle='dashed',**kws)
+    ax.plot(xg,upper,linestyle='dashed',**kws)
+ax.legend(edgecolor='black')    
+ax.get_legend().set_title(None)
+fig.tight_layout()
+fig.savefig(f'figures/crnGP_example.svg',bbox_inches='tight')
+```

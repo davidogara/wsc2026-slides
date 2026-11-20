@@ -1,0 +1,22 @@
+[project]
+name = "wsc2026-slides"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "David O'Gara", email = "david.ogara@wustl.edu" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "hetgpy>=1.0.6",
+    "numpy>=2.5.5",
+    "quarto-cli>=1.11.9",
+    "seaborn>=0.13.2",
+]
+
+[project.scripts]
+wsc2026-slides = "wsc2026_slides:main"
+
+[build-system]
+requires = ["uv_build>=0.12.8,<0.13.0"]
+build-backend = "uv_build"

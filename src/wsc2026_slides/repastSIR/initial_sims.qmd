@@ -1,0 +1,49 @@
+```{python}
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+import matplotlib.cm as cm
+import numpy as np
+# plot time-series sample
+plt.rcParams["mathtext.fontset"] = "cm"
+sims = pd.read_csv('repastSIR/sims.csv')
+run_ids = np.arange(1,sims['run_number'].nunique()+1,step=50)
+hue_val = sims['beta'].unique()
+norm = mcolors.Normalize(vmin=hue_val.min(), vmax=hue_val.max())
+sm = cm.ScalarMappable(cmap="Reds", norm=norm)
+fig, ax = plt.subplots()
+sns.lineplot(data=sims.query('run_number == @run_ids.tolist()'),units='run_number',x='tick',y='I',hue='beta',palette='Reds',estimator=None,legend=False)
+ax.set_xlabel('Time')
+ax.set_ylabel('Infected')
+fig.colorbar(sm, ax=ax, label=r"Transmission probability $\beta$")
+fig.savefig('repastSIR_init_sims.svg',bbox_inches='tight')
+plt.show()
+```
+
+```{python}
+# plot the grid
+fig, ax = plt.subplots(figsize=(6,6))
+agent_positions = (
+pd.read_csv('repastSIR/agent_positions_tick_0.csv')
+    .drop_duplicates(subset=['pt_x','pt_y'])
+)
+agent_positions['color'] = len(agent_positions)*[mcolors.to_rgba('tab:blue',alpha=0.5)]
+mask = (agent_positions['pt_x'] == 25) & (agent_positions['pt_y'] == 25)
+agent_positions.loc[mask,'color'] = 'tab:red'
+
+
+
+ax.scatter(agent_positions['pt_x'],agent_positions['pt_y'],c=agent_positions['color'])
+ax.set_xticks(np.arange(0,55,5))
+ax.set_yticks(np.arange(0,55,5))
+ax.set_xlim([-0.5,50.5])
+ax.set_ylim([-0.5,50.5])
+
+fig.savefig('repastSIR_positions.svg',bbox_inches='tight')
+
+
+
+
+
+```
