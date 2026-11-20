@@ -34,7 +34,7 @@ execute:
 -   Why calibrate stochastic simulators to [trajectories]{.hl-amber}, not just expectations?
 -   The `repastSIR` toy epidemic, end to end
 -   The three components of [adaptive_ts]{.hl-blue}: emulator, grid strategy, seed expansion
--   A real case study: [MetaRVM]{.hl-blue} for the Chicago Dept. of Public Health
+-   A real case study: [MetaRVM]{.hl-blue} based on previous work with Chicago Dept. of Public Health
 :::
 
 :::: {.column width="42%"}
