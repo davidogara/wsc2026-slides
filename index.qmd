@@ -1,0 +1,750 @@
+---
+title: "Trajectory-Oriented Optimization via Adaptive Thompson Sampling and Grid Refinement"
+subtitle: "A tutorial with the `adaptive_ts` package — Winter Simulation Conference 2026"
+author: "Presenter: David O'Gara, PhD"
+affiliation: "Decision and Infrastructure Sciences"
+institute: "Argonne National Laboratory"
+date: today
+date-format: long
+bibliography: refs.bib
+title-slide-attributes:
+  data-background-image: figures/background-web.jpg
+  data-background-size: cover
+  data-background-opacity: "0.25"
+format:
+  revealjs:
+    margin: 0.06
+    smaller: true
+    code-fold: false
+    code-overflow: scroll
+execute:
+  echo: false
+  warning: false
+  message: false
+  cache: false
+---
+
+## Welcome
+
+:::::::: slide-body
+:::::: columns
+::: {.column width="58%"}
+**A 90-minute tutorial**
+
+-   Why calibrate stochastic simulators to [trajectories]{.hl-amber}, not just expectations?
+-   The `repastSIR` toy epidemic, end to end
+-   The three components of [adaptive_ts]{.hl-blue}: emulator, grid strategy, seed expansion
+-   A real case study: [MetaRVM]{.hl-blue} for the Chicago Dept. of Public Health
+:::
+
+:::: {.column width="42%"}
+::: highlight-box
+**You will leave able to:**
+
+-   install and run `adaptive_ts` on your own simulator
+-   choose an emulator, grid strategy, and seed-expansion rule
+-   read workflow results under a fixed simulation budget
+:::
+::::
+::::::
+
+::: {style="text-align:center;font-size:0.75em;color:#0d485e;margin-top:18px;"}
+Package + worked examples: [github.com/emews/wsc2026-TOO-tutorial](https://github.com/emews/wsc2026-TOO-tutorial)
+:::
+::::::::
+
+::: notes
+Welcome, everyone — 3 minutes for this slide and the next. Frame the session: this is a tutorial, not a research talk. We will build up trajectory-oriented optimization from a toy epidemic model, then tour the adaptive_ts package component by component, and finish with a real decision-support case study from Chicago. Everything shown today is in the public repo — package plus worked examples on the accompanying website — so you can rerun all of it afterwards. No live demo today; the workflow is shown as a short code walkthrough with pre-rendered results, and there is time for questions at the end. Backup slides cover the algorithm pseudocode and kernel details.
+:::
+
+## Our Team {.team-slide background-image="figures/background-web.jpg" background-opacity="0.15"}
+
+::: slide-body
+```{=html}
+<!-- Flex: spoke diagram (left, ~816px) | group info panel (right) -->
+<div style="display:flex;align-items:center;justify-content:center;gap:30px;width:100%;">
+
+  <!-- Left: team spoke diagram, 960x540 scaled to 816x459 -->
+  <div style="flex:0 0 816px;height:459px;font-size:28px;overflow:hidden;position:relative;">
+    <div style="position:absolute;top:0;left:0;width:960px;height:540px;transform:scale(0.85);transform-origin:top left;">
+
+      <svg style="position:absolute;inset:0;width:100%;height:100%;z-index:1;" viewBox="0 0 960 540">
+        <line x1="480" y1="270" x2="480" y2="95"  stroke="#1a6f8f" stroke-width="2.5" stroke-dasharray="8,5" opacity="0.5"/>
+        <line x1="480" y1="270" x2="835" y2="160" stroke="#1a6f8f" stroke-width="2.5" stroke-dasharray="8,5" opacity="0.5"/>
+        <line x1="480" y1="270" x2="710" y2="385" stroke="#1a6f8f" stroke-width="2.5" stroke-dasharray="8,5" opacity="0.5"/>
+        <line x1="480" y1="270" x2="250" y2="385" stroke="#1a6f8f" stroke-width="2.5" stroke-dasharray="8,5" opacity="0.5"/>
+        <line x1="480" y1="270" x2="140" y2="190" stroke="#b86f00" stroke-width="2.5" stroke-dasharray="8,5" opacity="0.5"/>
+      </svg>
+
+      <div style="position:absolute;top:270px;left:480px;transform:translate(-50%,-50%);width:230px;text-align:center;background:#dff0f7;border:2.5px solid #1a6f8f;border-radius:14px;padding:12px 16px;z-index:2;">
+        <div style="font-weight:700;color:#1a6f8f;font-size:0.9em;line-height:1.3;">Modeling, Simulation &amp; High Performance Computing</div>
+        <div style="font-size:0.75em;color:#666;margin-top:5px;">Argonne National Laboratory</div>
+      </div>
+
+      <div style="position:absolute;top:20px;left:395px;width:170px;text-align:center;z-index:2;">
+        <div style="background:#eef6fa;border:1.5px solid #1a6f8f;border-radius:10px;padding:9px 11px;">
+          <img src="figures/team/OZIK.jpg" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid #1a6f8f;display:block;margin:0 auto 5px;"/>
+          <div style="font-weight:700;color:#0d485e;font-size:0.9em;">Jonathan Ozik</div>
+          <div style="font-size:0.74em;color:#555;">Group Leader</div>
+        </div>
+      </div>
+
+      <div style="position:absolute;top:88px;left:745px;width:180px;text-align:center;z-index:2;">
+        <div style="background:#eef6fa;border:1.5px solid #1a6f8f;border-radius:10px;padding:9px 11px;">
+          <img src="figures/team/COLLIER.png" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid #1a6f8f;display:block;margin:0 auto 5px;"/>
+          <div style="font-weight:700;color:#0d485e;font-size:0.9em;">Nicholson Collier</div>
+          <div style="font-size:0.74em;color:#555;">Senior Software Engineer</div>
+        </div>
+      </div>
+
+      <div style="position:absolute;top:308px;left:640px;width:170px;text-align:center;z-index:2;">
+        <div style="background:#eef6fa;border:1.5px solid #1a6f8f;border-radius:10px;padding:9px 11px;">
+          <img src="figures/team/OGARA.jpeg" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid #1a6f8f;display:block;margin:0 auto 5px;"/>
+          <div style="font-weight:700;color:#0d485e;font-size:0.9em;">David O'Gara</div>
+          <div style="font-size:0.74em;color:#555;">Postdoc · Presenter</div>
+        </div>
+      </div>
+
+      <div style="position:absolute;top:308px;left:150px;width:170px;text-align:center;z-index:2;">
+        <div style="background:#eef6fa;border:1.5px solid #1a6f8f;border-radius:10px;padding:9px 11px;">
+          <img src="figures/team/FADIKAR.jpg" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid #1a6f8f;display:block;margin:0 auto 5px;"/>
+          <div style="font-weight:700;color:#0d485e;font-size:0.9em;">Arindam Fadikar</div>
+          <div style="font-size:0.74em;color:#555;">Computational Statistician</div>
+        </div>
+      </div>
+
+      <div style="position:absolute;top:130px;left:40px;width:175px;text-align:center;z-index:2;">
+        <div style="background:#fdf5e6;border:1.5px dashed #b86f00;border-radius:10px;padding:9px 11px;">
+          <img src="figures/team/BINOIS.jpg" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid #b86f00;display:block;margin:0 auto 5px;"/>
+          <div style="font-weight:700;color:#0d485e;font-size:0.9em;">Mickaël Binois</div>
+          <div style="font-size:0.74em;color:#555;">Researcher, Inria Acumes</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Right: group + resources panel -->
+  <div style="flex:0 0 360px;display:flex;flex-direction:column;justify-content:center;gap:18px;font-size:0.6em;">
+    <div style="background:#eef6fa;border:2px solid #1a6f8f;border-radius:12px;padding:16px 18px;color:#0d485e;">
+      <div style="font-weight:700;color:#1a6f8f;font-size:1.15em;margin-bottom:6px;">Decision and Infrastructure Sciences</div>
+      Argonne National Laboratory, Lemont IL — with the Acumes project-team at Inria, Sophia Antipolis.
+    </div>
+    <div class="highlight-box">
+      <strong>Everything from today</strong> — package, worked examples, paper:
+      <div style="margin-top:6px;">github.com/emews/wsc2026-TOO-tutorial</div>
+    </div>
+  </div>
+
+</div>
+```
+:::
+
+::: notes
+One minute. Introduce the team: we are the Modeling, Simulation and High-Performance Computing group at Argonne's Decision and Infrastructure Sciences division, with Mickaël Binois from Inria collaborating on the surrogate side. We develop agent-based models (Repast), HPC workflow middleware (EMEWS), and the statistical methods in today's tutorial. Point out that the paper behind this talk is by the five of us, and everything shown is public on GitHub.
+:::
+
+
+## Our Setting: Systems Science for Decision Support {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="55%"}
+
+- Real-world [systems]{.hl-amber} are heterogeneous, nonlinear, and interactive
+- We operationalize them as complex [stochastic computational models]{.hl-blue}
+- A canonical use case: [epidemics of communicable disease]{.hl-blue}
+
+![](figures/explanatory/chicago_map.svg){height="430px" fig-alt="Map of Chicago's six Healthy Chicago zones (HCEZ), previewing the MetaRVM case study."}
+
+:::
+::: {.column width="45%"}
+![](figures/explanatory/sir-compartmental.svg){width="100%" fig-alt="Compartmental SIR diagram: Susceptible to Infected at rate beta, Infected to Recovered at rate gamma; stochastic transitions mean each run is a different trajectory."}
+:::
+:::
+:::
+
+::: notes
+About 2 minutes. Set the stage: we work in systems science for decision support — systems
+with heterogeneity, nonlinearity, and interaction, operationalized as stochastic computational
+models. Epidemics are the canonical use case: high-stakes, open, nonlinear, noisy systems, and
+the recent pandemic showed how much rides on these models. The left panel previews our real
+setting — the six Healthy Chicago zones in the MetaRVM case study later today; the right panel
+is the classic compartmental SIR. Note its last line — because transitions are stochastic, every
+run with a different seed is a different trajectory. Keep that in mind; it is the whole point
+of today.
+:::
+
+## Why Calibrate Epi Models?
+
+::: {.slide-body}
+
+- Epi models are built to be general — they must be [calibrated to a specific context]{.hl-amber} before they can support decisions
+- Downstream uses: [counterfactuals]{.hl-blue}, [interventions]{.hl-blue}, forecasting
+
+::: {.highlight-box}
+**Calibration is the point of departure** for all subsequent analyses.
+:::
+
+:::
+
+::: notes
+About 2 minutes. "Calibration" here means tuning internal model inputs to match external
+criteria — usually observed data like case counts. The models themselves are general; only a
+calibrated model is specific to, say, Chicago in a given season. Everything downstream —
+counterfactuals, intervention planning, surveillance — inherits the quality of that calibration.
+This is the paper's framing: calibration is the point of departure, so getting it right matters.
+:::
+
+## Decision Support: UQ and Time-to-Solution
+
+::: {.slide-body}
+
+- Decision-makers need proper [uncertainty quantification (UQ)]{.hl-blue} to trust outcomes
+- Decision support requires [fast time-to-solution]{.hl-orange}
+- Complex simulation models require HPC resources → [limited simulation budget]{.hl-red}
+
+::: {.callout}
+How we calibrate determines [which futures we can even see]{.hl-amber}.
+:::
+
+:::
+
+::: notes
+About 2 minutes. Two pressures collide. First, stakeholders need UQ — ranges of plausible
+outcomes, not one number. Second, decisions happen under time pressure and simulators are
+expensive, so we cannot just run everything: a limited budget. Preview the consequence: the way
+we search (the calibration method) determines which plausible futures we discover — that is the
+"missed matches" problem we will make concrete with the toy model next.
+:::
+
+## Our Toolbox: Emulation + Bayesian Optimization {.body-near-title}
+
+::: {.slide-body}
+::: {.columns .method-panels}
+::: {.column width="50%"}
+
+### [Emulators]{.hl-blue}
+
+-   Lightweight, [uncertainty-aware approximations]{.hl-blue} of an expensive simulator
+
+-   Allows predicting outputs at **untried** inputs.
+
+:::
+::: {.column width="50%"}
+
+### [Bayesian optimization + Thompson sampling]{.hl-purple}
+
+Sequential, [sample-efficient search]{.hl-green}. TS balances exploration vs exploitation with no extra tuning and supports [batches]{.hl-orange}.
+
+:::
+:::
+
+::: {style="text-align:center;font-size:0.95em;color:#0d485e;margin-top:26px;"}
+We combine these tools in the [adaptive_ts]{.hl-blue} package — along with the [random seed]{.hl-amber} as an explicit input.
+:::
+:::
+
+::: notes
+About 2 minutes. The two workhorses of today's method. An emulator (usually a Gaussian process)
+stands in for the simulator and gives mean + uncertainty at any input. Bayesian optimization uses
+that surrogate to choose what to simulate next; Thompson sampling is our acquisition rule of
+choice — it samples from the surrogate posterior, so it needs no tuning knobs and natively supports
+large batches, which matters on HPC. These are exactly the ingredients inside adaptive_ts.
+:::
+
+## Trajectory-Oriented Optimization: Pairing parameters and random seeds {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="52%"}
+
+-   Many complex computational models exhibit [path dependence]{.hl-blue} where early actions have far-reaching outcomes
+-   Thus, the same parameterization $x$ can yield widely different outcomes — one per [random seed]{.hl-amber} $r$ (right panel)
+-   Aggregating over replicates induces a [loss of trajectory-level identifiability]{.hl-red}
+
+::: {.highlight-box}
+**TOO:** search for [parameter–seed pairs]{.hl-amber} $(x, r)$ whose simulated trajectory matches the observed data:
+
+$$A_{\delta} = \left\{(x,r) : d\!\left(f(x,r),\, y_{\mathrm{obs}}\right) \leq \delta\right\}$$
+:::
+:::
+::: {.column width="48%"}
+![](figures/explanatory/crnGP_example.svg){width="100%" fig-alt="Simulator output y versus parameter x for three random seeds (colored curves). A standard emulator that averages over seeds (hetGP, gray, dashed uncertainty bands) cannot tell which (x, r) pair reproduces the data."}
+:::
+:::
+:::
+
+::: notes
+About 3 minutes — this is the conceptual heart of the talk. Path dependence means early
+random events shape the whole run, so the same parameters can produce very different
+outbreaks. Walk the right panel: each colored curve is the simulator output y(x) at a fixed
+seed r — with common random numbers these curves are smooth in x, which is exactly what makes
+them learnable. The gray hetGP line is what a standard emulator sees if it averages over
+seeds: a flat mean with wide bands — it cannot identify which individual (x, r) reproduces
+the observations. TOO instead treats the seed r as an explicit input and searches the joint
+(x, r) space for trajectories within distance delta of the data, as in the highlight box.
+That is the definition we operationalize in adaptive_ts. Next: a concrete toy model where we
+can see these (x, r) tradeoffs directly.
+:::
+
+## Replicate-Aware Emulators: Common Random Number Gaussian Process {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="60%"}
+
+-   Gaussian process characterized by mean and covariance function:
+$$
+f(x,r) \sim GP \left(m(x,r),k\left((x,r),(x',r')\right)\right)
+$$
+
+Where the covariance factors into a parameter kernel and a [seed kernel]{.hl-amber}:
+
+$$
+\begin{aligned}
+k\left((x,r),(x',r')\right) &= k_x(x,x')\,k_r(r,r') \\[2pt]
+k_r(r,r') &= \begin{cases}
+                1 & \text{if } r=r' \\
+                \rho & \text{if } r\ne r'
+            \end{cases}, \qquad 0 \le \rho \le 1
+\end{aligned}
+$$
+
+-   Same seed $r=r'$ ⇒ correlation 1: with [common random numbers]{.hl-blue}, $f(x,r)$ is [smooth in $x$]{.hl-green}
+-   Different seeds ⇒ correlation $\rho$: the surrogate [borrows information across replicates]{.hl-blue} without averaging them away
+
+:::
+::: {.column width="40%"}
+![](figures/explanatory/gp-fitting-cartoon.svg){width="100%" fig-alt="Canonical GP: posterior mean fitted through evaluated points; the uncertainty band pinches at the data and widens between points."}
+
+::: {style="text-align:center;font-size:0.7em;color:#555;margin-top:6px;"}
+[Canonical GP]{.hl-blue}: pinches at evaluated points, widens between them
+:::
+
+![](figures/explanatory/crnGP_example.svg){height="258px" fig-alt="Seed-aware view: per-seed curves (colored) stay separate, while a canonical hetGP (gray) averages over seeds with wide uncertainty bands."}
+
+::: {style="text-align:center;font-size:0.7em;color:#555;margin-top:6px;"}
+[Seed-aware (crnGP)]{.hl-blue} keeps each seed's curve; [hetGP (gray) averages over seeds]{.hl-red}
+:::
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. This is the workhorse surrogate behind TOO: a GP over the joint (x, r)
+space whose kernel is a product of a kernel over the continuous parameters and a kernel over
+seeds. The seed kernel says pairs with the same seed are fully correlated — that is the CRN
+smoothness we saw in the previous figure — while different seeds share a smaller correlation
+rho in [0,1], which lets the emulator borrow strength across replicates. The shipped
+crnGPEmulator in adaptive_ts wraps the CRN GP from the hetGPy package (Fadikar et al. 2023).
+Key message: we model individual realizations f(x, r), not the mean — that is what makes
+trajectory-level matches identifiable. The two figures on the right make the contrast
+concrete: the top cartoon is what any GP posterior looks like; the bottom figure shows that
+a canonical GP (gray hetGP) averages over seeds and loses the per-seed curves, while crnGP
+keeps them. In the package this is one emulator class among several; next we see the full
+emulator API and the alternatives.
+:::
+
+## A Worked Example: `repastSIR` {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="55%"}
+
+-   A simple [agent-based SIR model]{.hl-blue}, built with `repast4py`
+-   [2000 agents]{.hl-orange} on a 50×50 grid, all Susceptible except one [index infection]{.hl-amber}
+-   Agents take random walks; Infected agents transmit with per-contact probability [$\beta$]{.hl-orange} and stay infected a fixed number of steps
+-   Stochasticity enters via mixing, transmission, **and index-case placement** — the [random seed]{.hl-amber} $r$ places the index case at $(25+r,\,25+r)$; seed 0 = center $(25,25)$
+-   [Ground truth]{.hl-amber}: [$\beta^* \approx 0.069$]{.hl-orange}, [$r^* = 0$]{.hl-amber} — parameters *and* replicates both drive wide variance (right panel)
+
+:::
+::: {.column width="45%"}
+![](figures/explanatory/repastSIR_positions.svg){height="235px" fig-alt="50x50 grid of 2000 agents (blue) with the index case (red) at the center (25,25)."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin:6px 0 10px;"}
+index case (red) at center $(25,25)$ — seed $r=0$
+:::
+
+![](figures/explanatory/repastSIR_init_sims.svg){height="270px" fig-alt="Epidemic curves (infected vs time) colored by transmission probability beta, showing wide variance in outbreak size and timing."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:6px;"}
+outbreak curves colored by $\beta$ — [wide variance in size and timing]{.hl-red}
+:::
+:::
+:::
+:::
+
+::: notes
+About 4 minutes. repastSIR is our pedagogical agent-based model: 2000 agents on a 50x50 grid,
+one index infection, random-walk mixing, per-contact transmission probability beta, and a fixed
+infectious period. Three stochasticity sources: mixing, transmission, and where the index case
+starts. To study TOO we isolate the last one — the random seed r places the index case at
+(25+r, 25+r), so seed 0 puts it in the center; that placement with beta* ≈ 0.069 is our ground
+truth. We fix a single random-number stream for movement and infection (common random numbers)
+so the seed isolates placement only. The right panel shows why this matters: across beta the
+outbreak curves vary widely in size and timing. Next slide: grid-search beta x seeds against
+the ground truth and look at the tradeoffs.
+:::
+
+
+## `repastSIR`: Parameter vs. Seed Identifiability Tradeoff {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="46%"}
+
+-   Dense grid experiment: many [$\beta$]{.hl-orange} values × [20 seeds]{.hl-amber} $r \in [1,20]$ — the ground truth $r^*=0$ is [not in the search space]{.hl-red}
+-   Keep runs with [RMSE < 40]{.hl-orange} vs. the ground truth as "close" (panel c)
+-   Panel (b): a clear [tradeoff]{.hl-blue} — index cases farther from center need [larger $\beta$]{.hl-orange} to match the data, so parameter and seed are [confounded]{.hl-red}
+-   But a dense grid is [infeasible]{.hl-red} under a realistic simulation budget
+
+::: {.highlight-box}
+**Question:** how do we find good $(x,r)$ pairs without gridding exhaustively?
+→ [emulator + sampling strategy + seed expansion]{.hl-purple} = a **workflow**
+:::
+:::
+::: {.column width="54%"}
+![](figures/paper-figures/repastSIR-fig1-grid-tradeoff.png){width="100%" fig-alt="Paper Fig 1: (a) grid with ground-truth index case (black) at center and chosen simulations (orange); (b) beta vs seed tradeoff for RMSE<40 runs; (c) accepted trajectories vs ground truth."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+Paper Fig. 1 — (a) setup, (b) the β–seed tradeoff, (c) accepted trajectories (orange) vs. ground truth (black)
+:::
+:::
+:::
+:::
+
+::: notes
+About 4 minutes. We ran a dense grid: a fine sweep of beta values crossed with 20 seeds, with
+the movement and infection randomness held fixed via common random numbers so only the index
+case placement varies. Panel (a): the black dot is the ground-truth index case at the center;
+orange dots are accepted simulations at seeds 5 and 15, i.e. placements (30,30) and (40,40).
+Panel (b) is the key result: among low-RMSE runs, beta rises with seed — an index case farther
+from the center has fewer early transmission opportunities, so it needs a larger beta to
+reproduce the ground-truth outbreak. Parameter and seed are confounded: you cannot identify one
+without the other. Panel (c) shows the accepted trajectories overlapping the ground truth.
+The catch: this took a dense grid, which is infeasible when one simulation takes hours. So the
+question in the highlight box — how do we search (x, r) efficiently under a budget? — is
+exactly what the adaptive_ts workflow answers. Next: the package.
+:::
+
+## `adaptive_ts`: Three Components {.body-near-title}
+
+::: {.slide-body}
+
+Install with `pip install adaptive_ts` — few dependencies beyond the standard scientific Python stack.
+
+::: {.columns .method-panels}
+::: {.column width="33%"}
+
+### [Emulator]{.hl-blue}
+
+[Uncertainty-aware surrogate]{.hl-blue} of the simulator over $(x, r)$. Implements `fit` / `predict` / `sample`.
+
+Preloaded: `crnGPEmulator`, `GaussianProcessEmulator`, `SeedlingGP`, `TabPFN` — or [write your own]{.hl-green}.
+
+:::
+::: {.column width="33%"}
+
+### [Grid strategy]{.hl-purple}
+
+Proposes candidate $(x,r)$ locations to simulate next.
+
+Non-adaptive: `FixedGrid`, `LHSGrid`. Adaptive: `AdaptiveGridStrategy`, `NormalizingFlowsStrategy`.
+
+:::
+::: {.column width="34%"}
+
+### [Seed expansion]{.hl-amber}
+
+Grows the discrete seed space during the run.
+
+`SeedExpansionBySims`, `SeedExpansionByProb`, or a [custom]{.hl-green} `BaseSeedExpansion` subclass.
+
+:::
+:::
+
+::: {style="text-align:center;font-size:0.9em;color:#0d485e;margin-top:22px;"}
+All three are combined in a [`Workflow`]{.hl-orange} class, given a simulation `budget` and an `rng`.
+:::
+
+:::
+
+::: notes
+About 2 minutes. This is the package map. adaptive_ts is pip-installable with minimal extra
+dependencies, which matters when your simulator runs on HPC where you do not control the
+environment. Three components: an emulator (uncertainty-aware surrogate over parameter–seed
+pairs), a grid strategy (where to sample next), and a seed expansion protocol (when to grow the
+seed space). Design priorities from the paper: flexibility (few deps), HPC workflow integration
+via EMEWS-style decoupling, and customization — you can swap in your own emulator, grid, or
+expansion rule. The Workflow class wires them together with a total simulation budget and a
+shared rng. The next three slides zoom into the emulator; grid and expansion follow.
+:::
+
+## `adaptive_ts`: Emulator API {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="42%"}
+
+-   Every emulator subclasses [BaseEmulator]{.hl-blue} and implements three methods, [sklearn-style]{.hl-green}:
+    -   `fit(X, Y)` — train on simulated inputs/outputs
+    -   `predict(X)` — mean (and covariance) at untried $(x,r)$
+    -   `sample(X)` — posterior draws, used by [Thompson sampling]{.hl-purple}
+-   Preloaded: [crnGPEmulator]{.hl-blue} (hetGPy CRN GP), [GaussianProcessEmulator]{.hl-blue} (sklearn GPR), [SeedlingGP]{.hl-blue} (multi-task ICM), `TabPFN`
+-   Assumptions: continuous inputs on the [unit hypercube]{.hl-amber}, seeds as [integers]{.hl-amber}; scalar objective (log SSE vs. data, standardized)
+
+:::
+::: {.column width="58%"}
+```python
+class BaseEmulator:
+    """
+    Base class to create an emulator.
+    Requires implementing a fit,
+    predict, and sample method
+    """
+    def __init__(self,rng: np.random.Generator = None):
+        self.rng = rng
+    def __str__(self):
+        return "BaseEmulator"
+    def fit(self,X: np.ndarray,Y: np.ndarray):
+        raise NotImplementedError()
+    def predict(self) -> dict:
+        raise NotImplementedError()
+    def sample(self) -> np.ndarray:
+        raise NotImplementedError()
+```
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. The emulator contract is deliberately small: fit, predict, sample — the same
+shape as scikit-learn, so wrapping any model is easy (next slide). sample() matters because
+Thompson sampling draws plausible response surfaces from the posterior. Out of the box you get
+crnGPEmulator — the CRN GP from hetGPy, our default for TOO — a sklearn GPR wrapper,
+SeedlingGP for structured seed spaces (we use it in the Chicago case study), and TabPFN.
+Conventions: continuous parameters live on the unit hypercube (rescale with
+scipy.stats.qmc.rescale), seeds are integers mapped through a lookup, and the objective is a
+scalar — log sum-of-squared-errors vs. the observed trajectory, standardized.
+:::
+
+## `adaptive_ts`: Wrapping scikit-learn {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="38%"}
+
+-   Implementing a [scikit-learn]{.hl-blue} model is [straightforward]{.hl-green}: subclass `BaseEmulator`, delegate `fit`/`predict` to the wrapped model
+-   `sample` draws from the posterior via `rng.multivariate_normal(mean, cov)` — what [Thompson sampling]{.hl-purple} consumes
+-   A full version ships in the package as [`GaussianProcessEmulator`]{.hl-blue}
+
+:::
+::: {.column width="62%"}
+```python
+import numpy as np
+from sklearn.gaussian_process import GaussianProcessRegressor as GPR
+class GaussianProcessEmulator(BaseEmulator):
+    """
+    Wrapper around scikit-learn GaussianProcessRegressor (GPR)
+    """
+    def __init__(self, kernel: kernels):
+        super().__init__()
+        self.kernel = kernel
+        self.model = GPR(kernel=kernel)
+    def __str__(self):
+        return "sklearnGP"
+    def fit(self, X: np.ndarray, Y: np.ndarray):
+        self.model.fit(X, Y)
+    def predict(self, X: np.ndarray, return_cov: bool):
+        return self.model.predict(X, return_cov=return_cov)
+    def sample(self, X: np.ndarray, size:int =1):
+        mean, cov = self.predict(X=X, return_cov=True)
+        return self.rng.multivariate_normal(mean, cov, size)
+```
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. This is the customization story: because the API is just fit/predict/sample,
+any sklearn-style model drops in with ~15 lines — here the GaussianProcessRegressor. Note what
+sample does: it draws joint posterior samples from the mean and covariance, which is exactly the
+object Thompson sampling needs to propose batches. The same pattern works for TabPFN or your
+own model. A complete version of this wrapper ships as GaussianProcessEmulator. In the repastSIR
+results later, note that this plain GP does NOT model the seed structure — that is why crnGP
+wins. Next: grid strategies.
+:::
+
+## `adaptive_ts`: Grid Strategies {.body-near-title}
+
+::: {.slide-body}
+
+-   The grid strategy proposes a [candidate grid of acquisitions]{.hl-blue} over continuous parameters $x$ and discrete seeds $r$ — every strategy implements a `sample()` method and takes `ndim`, `nseeds`, `ngrid` (default 100)
+-   Calibration-consistent parameters may occupy a [small volume]{.hl-red} of the search space → adaptive strategies [promote sampling near the region of interest]{.hl-green}
+
+::: {.columns .method-panels}
+::: {.column width="50%"}
+
+### Non-adaptive
+
+-   `FixedGrid` — fixed grid chosen up front
+-   `LHSGrid` — fresh Latin Hypercube each iteration, but still over the [whole hypercube]{.hl-amber}; ignores past acquisitions
+
+:::
+::: {.column width="50%"}
+
+### Adaptive {.hl-purple}
+
+-   `AdaptiveGridStrategy` — LHS draw → [importance-sample filter]{.hl-blue} via the emulator → [MH-like proposals densify]{.hl-amber} promising regions (Algorithm 1, paper)
+-   `NormalizingFlowsStrategy` — filter, then sample from an approximate posterior via a [normalizing flow]{.hl-purple} (masked autoregressive, `nflows`); can warm-start the flow across iterations
+
+:::
+:::
+
+::: {style="text-align:center;font-size:0.78em;color:#555;margin-top:14px;"}
+Users keep continuous inputs on the unit hypercube (e.g. `scipy.stats.qmc.rescale`) and map integer seeds to simulator seeds (e.g. a `dict`)
+:::
+
+:::
+
+::: notes
+About 4 minutes. The grid strategy decides where to sample next. All strategies share the same
+interface — a sample method — and the parameters ndim, nseeds, ngrid (100 candidates by
+default). Non-adaptive options: FixedGrid fixes the grid up front (useful when locations are
+physical, e.g. sensor sites), and LHSGrid draws a fresh Latin hypercube each iteration but always
+over the whole unit hypercube — it never uses what we have learned. The adaptive strategies fix
+that: AdaptiveGridStrategy draws an LHS, filters it with importance weights computed from the
+emulator (likelihood given the observed data), then densifies via Metropolis-Hastings-like
+proposals around the filtered points — that pseudocode is Algorithm 1 in the paper, in the
+backup slides. NormalizingFlowsStrategy instead trains a normalizing flow (masked autoregressive
+flow from nflows) on the filtered points and samples from it directly; flows need data, so the
+package can save and retrain the flow each iteration rather than refitting from scratch.
+:::
+
+## `adaptive_ts`: Seed Expansion {.body-near-title}
+
+::: {.slide-body}
+
+-   A workflow starts with a [finite seed set]{.hl-amber}; expansion [adds new seeds]{.hl-green} to the search space during the run
+-   Built-in heuristics:
+    -   `SeedExpansionBySims` — expand every `n` simulations (`nsims_expand`)
+    -   `SeedExpansionByProb` — expand with probability `p` at each iteration
+    -   Custom: subclass [BaseSeedExpansion]{.hl-blue} with your own `sample` (params `nseeds`, `nexpansion`)
+-   Default expansion sample is [pure exploration]{.hl-blue} (swap in the newest seed); you can be [exploitative]{.hl-green} — e.g. swap the newest seed into the current best trajectories
+-   The right choice [depends on the simulator]{.hl-red} — a new seed may mean a new mixing pattern, or a whole new synthetic population
+
+:::
+
+::: notes
+About 3 minutes. Workflows begin with a finite set of seeds — the seed space is discrete but
+countably infinite, so expansion grows it during the run. Two built-in heuristics:
+SeedExpansionBySims expands every n simulations, SeedExpansionByProb with probability p per
+iteration; or subclass BaseSeedExpansion for a custom rule — you get the emulator, the grid
+strategy, and the acquired data, so almost any criterion is implementable. The default sample
+draws from the refined grid and replaces the seed with the newest one: pure exploration. Users
+can instead be exploitative — take the current best trajectories and swap in the newest seed.
+Which is right depends on the simulator: a new seed might be just a different mixing pattern, or
+an expensive new synthetic population. Parameters: nseeds (initial seed-space size) and
+nexpansion (how many candidates to draw when expanding).
+:::
+
+## `adaptive_ts`: Wiring Up a Workflow {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="30%"}
+
+-   Pick the three components:
+    -   [emulator]{.hl-blue}: `crnGPEmulator` (Matérn 5/2 covariance)
+    -   [grid]{.hl-purple}: `AdaptiveGridStrategy` — ngrid 100, nTS_samp 30
+    -   [expansion]{.hl-amber}: `SeedExpansionBySims` — 5 seeds, expand every 50 sims
+-   [`Workflow(...)`]{.hl-orange} combines them with `budget=200` and an `rng`
+-   `Dataset` holds all simulated `(X, Y)` so far
+
+:::
+::: {.column width="70%"}
+::: {.compact-code}
+```python
+from scipy.stats.qmc import LatinHypercube
+from adaptive_ts import Workflow
+from adaptive_ts.emulator import crnGPEmulator
+from adaptive_ts.grid import AdaptiveGridStrategy
+from adaptive_ts.expansion import SeedExpansionBySims
+from adaptive_ts.data import Dataset # container class to store data
+
+ndim = 1 # 1 continuous parameter
+lhs = LatinHypercube(d=ndim)
+emulator = crnGPEmulator(covtype="Matern5_2")
+adapt_strategy = AdaptiveGridStrategy(
+            ndim = ndim, nseeds = 5,  # 1 continuous parameter, 5 seeds
+            ngrid = 100, nTS_samp=30) # 100 candidates, 30 Thompson samples
+expansion_strategy = SeedExpansionBySims(
+    nseeds = 5, nsims_expand = 50, # 5 seeds to start; expand every 50 sims
+    nexpansion = 10) # number of new samples to draw when seed space is expanded
+workflow = Workflow(
+        emulator = emulator, grid_strategy = adapt_strategy,
+        seed_expansion_strategy = expansion_strategy,
+        budget = 200, rng = np.random.default_rng(1)) # total budget and rng
+```
+:::
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. This is the full setup from the paper. Imports; one continuous parameter;
+the crnGP emulator with a Matern 5/2 covariance; the adaptive grid strategy proposing 100
+candidates with 30 Thompson samples per iteration; and seed expansion starting from 5 seeds,
+every 50 simulations, drawing 10 candidates. The Workflow class ties the three components
+together with a total budget of 200 simulations and a seeded rng for reproducibility. The
+Dataset container holds everything simulated so far. In production, run_batch dispatches to HPC
+through a workflow framework like EMEWS — the simulator and the search are decoupled.
+:::
+
+## `adaptive_ts`: The Workflow Loop {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="36%"}
+
+-   Loop until the [budget]{.hl-orange} is reached:
+    1.  `fit_surrogate(X, Y)` — retrain the emulator on all data
+    2.  `sample_grid_strategy()` — Thompson-sample the next candidates
+    3.  `check_for_expansion()` → `sample_from_expansion(newX)` — append new-seed candidates
+    4.  `run_batch(newX, ...)` — simulate the batch
+    5.  `data.append(...)` and repeat
+
+:::
+::: {.column width="64%"}
+::: {.compact-code}
+```python
+X0, Y0 = get_data("...") # read in some starting data
+nsims = len(Y0)
+data = Dataset(X=X0, Y=Y0)
+while nsims < workflow.budget: # run workflow until budget is reached
+    X, Y = data.X, data.Y
+    workflow.fit_surrogate(X, Y)
+    newX = workflow.sample_grid_strategy()
+    if workflow.check_for_expansion():
+        X_expanded_seeds = workflow.sample_from_expansion(newX)
+        newX = np.concatenate([newX, X_expanded_seeds], axis=0)
+    new_out = run_batch(newX, ytrue=ytrue) # run simulations
+    newY = new_out["Y"]
+    data.append(X=newX, Y=newY)
+    nsims += len(newY)
+```
+:::
+:::
+:::
+:::
+
+::: notes
+About 4 minutes. Walk the loop top to bottom: refit the surrogate on everything simulated so
+far; ask the grid strategy for the next batch of (x, r) via Thompson sampling; check whether the
+seed space should expand and, if so, concatenate expansion candidates (newest seed) onto the
+batch; run the batch of simulations; append the results; repeat until the budget. That is the
+whole adaptive_ts loop — about 15 lines. The same loop drives the repastSIR results next.
+Note that expansion candidates ride along in the same batch, so exploration (new seeds) and
+exploitation (refined grid) happen together, which matters for HPC batch scheduling.
+:::
