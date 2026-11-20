@@ -205,7 +205,7 @@ This is the paper's framing: calibration is the point of departure, so getting i
 - Complex simulation models require HPC resources → [limited simulation budget]{.hl-red}
 
 ::: {.callout}
-How we calibrate determines [which futures we can even see]{.hl-amber}.
+Proper calibration drives [downstream modeling analyses]{.hl-amber}.
 :::
 
 :::
