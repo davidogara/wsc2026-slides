@@ -29,10 +29,9 @@ execute:
 :::::::: slide-body
 :::::: columns
 ::: {.column width="58%"}
-**A 90-minute tutorial**
 
 -   Why calibrate stochastic simulators to [trajectories]{.hl-amber}, not just expectations?
--   The `repastSIR` toy epidemic, end to end
+-   The `repastSIR` epidemic simulation model, end to end
 -   The three components of [adaptive_ts]{.hl-blue}: emulator, grid strategy, seed expansion
 -   A real case study: [MetaRVM]{.hl-blue} based on previous work with Chicago Dept. of Public Health
 :::
@@ -179,8 +178,8 @@ of today.
 
 ::: {.slide-body}
 
-- Epi models are built to be general — they must be [calibrated to a specific context]{.hl-amber} before they can support decisions
-- Downstream uses: [counterfactuals]{.hl-blue}, [interventions]{.hl-blue}, forecasting
+- Epi models are built to be general — they must be [calibrated to a specific context]{.hl-amber} before they can support decisions [@kerr2021controlling;@DOG2025improving;@DOGTraceSTL2025]
+- Downstream uses: [counterfactuals]{.hl-blue}, [interventions]{.hl-blue}, forecasting [@ozik2021population]
 
 ::: {.highlight-box}
 **Calibration is the point of departure** for all subsequent analyses.
@@ -235,7 +234,7 @@ we search (the calibration method) determines which plausible futures we discove
 
 ### [Bayesian optimization + Thompson sampling]{.hl-purple}
 
-Sequential, [sample-efficient search]{.hl-green}. TS balances exploration vs exploitation with no extra tuning and supports [batches]{.hl-orange}.
+Sequential, [sample-efficient search]{.hl-green}. TS balances exploration vs exploitation with no extra tuning and supports [batches]{.hl-orange}. [@garnett2023bayesian]
 
 :::
 :::
@@ -259,7 +258,7 @@ large batches, which matters on HPC. These are exactly the ingredients inside ad
 ::: {.columns}
 ::: {.column width="52%"}
 
--   Many complex computational models exhibit [path dependence]{.hl-blue} where early actions have far-reaching outcomes
+-   Many complex computational models exhibit [path dependence]{.hl-blue} where early actions have far-reaching outcomes [@fadikar2023trajectory]
 -   Thus, the same parameterization $x$ can yield widely different outcomes — one per [random seed]{.hl-amber} $r$ (right panel)
 -   Aggregating over replicates induces a [loss of trajectory-level identifiability]{.hl-red}
 
@@ -294,7 +293,7 @@ can see these (x, r) tradeoffs directly.
 ::: {.columns}
 ::: {.column width="60%"}
 
--   Gaussian process characterized by mean and covariance function:
+-   Gaussian process characterized by mean and covariance function [@gramacy2020surrogates]:
 $$
 f(x,r) \sim GP \left(m(x,r),k\left((x,r),(x',r')\right)\right)
 $$
@@ -747,4 +746,283 @@ batch; run the batch of simulations; append the results; repeat until the budget
 whole adaptive_ts loop — about 15 lines. The same loop drives the repastSIR results next.
 Note that expansion candidates ride along in the same batch, so exploration (new seeds) and
 exploitation (refined grid) happen together, which matters for HPC batch scheduling.
+:::
+
+## Results on the `repastSIR` {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="46%"}
+
+-   2 emulators × 2 grid strategies: [`crnGPEmulator`]{.hl-blue} vs sklearn's [`GaussianProcessEmulator`]{.hl-blue} × [`LHSGrid`]{.hl-purple} vs [`NormalizingFlowsStrategy`]{.hl-purple}
+-   [Budget 200]{.hl-orange} simulations, seeds $r \in [1,20]$ — the ground truth $r^* = 0$ is [not in the search space]{.hl-red}
+-   Metrics (right): [best observed value]{.hl-orange} (a), [proportion of sims under RMSE cutoff]{.hl-orange} (b), example accepted trajectories (c–f)
+-   [`crnGP` + `NormalizingFlows`]{.hl-green} wins on both — lowest loss to ground truth *and* highest proportion of good trajectories
+
+::: {.highlight-box}
+A [seed-aware emulator]{.hl-blue} + [adaptive grid]{.hl-purple} is what makes the $(x,r)$ search work — averaging over seeds loses the trajectories.
+:::
+:::
+::: {.column width="54%"}
+![](figures/paper-figures/repastSIR-workflow-comparison.png){width="100%" fig-alt="Paper figure: emulator x grid strategy comparison on repastSIR with budget 200. Panel (a) best observed value vs simulation ID; panel (b) proportion of simulations under RMSE cutoffs; panels (c-f) example accepted trajectories vs ground truth. crnGP with normalizing flows (solid blue) reaches the lowest best value and highest proportions."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+Paper Fig.: (a) best observed value, (b) proportion of sims under RMSE cutoff, (c–f) example trajectories — `crnGP` + `NormalizingFlows` (solid blue) leads
+:::
+:::
+:::
+:::
+
+::: notes
+About 4 minutes. We crossed two emulators with two grid strategies on repastSIR, budget 200
+simulations, searching seeds r in [1,20] — note the ground truth r*=0 is deliberately not in the
+search space, so this tests generalization, not memorization. Panel (a): best observed value
+versus simulation ID; the solid blue line (crnGP emulator with the normalizing flows grid strategy)
+drops fastest and lowest. Panel (b): proportion of simulations under each RMSE cutoff — again solid
+blue leads across all cutoffs, meaning more accepted trajectories, not just one lucky run. Panels
+(c-f): example accepted trajectories overlapping the ground truth (black). The hatched/orange lines
+are the sklearn GP and LHS grid baselines: the plain GP averages over seeds and the non-adaptive grid
+never focuses, so both lag. Takeaway: pairing a seed-aware emulator with an adaptive grid strategy is
+what recovers good (x, r) pairs under a realistic budget. Next: the bigger Chicago case study.
+:::
+
+
+## MetaRVM Case Study {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="50%"}
+
+-   [`MetaRVM`]{.hl-blue}: a [metapopulation respiratory-virus model]{.hl-blue} built for [CDPH]{.hl-amber} decision support — six [Healthy Chicago zones (HCEZ)]{.hl-amber}, [~2.56M people]{.hl-orange}, coupled by [ChiSIM mixing matrices]{.hl-blue} (right) [@fadikar2025developing;@macal2018chisim;@ozik2021population]
+-   Where the outbreak [starts]{.hl-amber} changes its geospatial spread: the Loop-heavy North/Central zone mixes most with the rest of the city
+-   Calibrate two continuous parameters: [$\mathrm{ts} \in [0.05,\,0.5]$]{.hl-orange} (Susceptible→Exposed rate) and [$E_{ini} \in [2500,\,25000]$]{.hl-orange} (initial exposures)
+-   Plus a [categorical importation zone]{.hl-amber}: 7 initial-infection distributions (6 single-zone + 1 uniform) × 5 RNG streams = [35 seeds]{.hl-orange} → structured seeds motivate [`SeedlingGP`]{.hl-blue}
+
+::: {.highlight-box}
+**Key question:** can TOO recover *which zone* seeded the epidemic — the importation pattern — not just matching trajectories?
+:::
+:::
+::: {.column width="50%"}
+::: {style="text-align:center;"}
+![](figures/chicago_map_zones.png){height="285px" fig-alt="Map of Chicago divided into its six Healthy Chicago zones (HCEZ)."}
+:::
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin:6px 0 10px;"}
+six [Healthy Chicago zones]{.hl-amber} (HCEZ) — the metapopulation strata
+:::
+
+::: {style="text-align:center;"}
+![](figures/mixing_matrix.png){height="235px" fig-alt="6x6 ChiSIM mixing matrix showing 0-1 intensity of population flows within and across Chicago's zones."}
+:::
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:6px;"}
+[ChiSIM mixing matrix]{.hl-blue} — 0–1 intensity of population flows within and across zones
+:::
+:::
+:::
+:::
+
+::: notes
+About 5 minutes. MetaRVM is a metapopulation respiratory-virus model — influenza, COVID-19, RSV —
+built to inform the Chicago Department of Public Health. Instead of one well-mixed population, the
+city is split into six Healthy Chicago zones, about 2.56 million people in total, and a compartmental
+model runs inside each zone. The zones interact through ChiSIM mixing matrices — a synthetic
+population of Chicago where every individual follows an hourly schedule of home, work, and school —
+so the lower-right panel shows the 0-1 intensity of population flows within and across zones.
+Crucially, where the epidemic starts matters: an outbreak in North/Central (home of the Loop, the
+central business district) progresses differently than one in the Southwest (Midway airport) or
+Northwest (O'Hare). We calibrate two continuous parameters — ts, the Susceptible-to-Exposed
+transition rate in [0.05, 0.5], and E_ini, the number of initially exposed individuals in
+[2500, 25000] — plus a categorical choice of which zone holds the initial infections: 7
+distributions (six single-zone, one uniform) crossed with 5 RNG streams gives a 35-seed space.
+Because these seeds carry structure (same zone, different RNG stream), we use the SeedlingGP
+emulator rather than treating seeds as independent categories. The highlight-box question — can we
+recover the importation zone — is answered by the accepted-trajectory proportions on the next slide.
+:::
+
+
+## SeedlingGP: Learning Structure Across Seeds {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="58%"}
+
+-   [`SeedlingGP`]{.hl-blue}: our [intrinsic coregionalization model (ICM)]{.hl-blue} emulator [@bonilla2007multi] — each seed $r$ acts as a correlated output "task"
+-   Covariance factorizes into a [continuous kernel]{.hl-blue} × a [seed kernel]{.hl-amber}:
+
+$$
+k(\mathbf{x}_1,\mathbf{x}_2) = k_{\mathrm{cont}}(x_1,x_2)\; k_{\mathrm{seed}}(r_1,r_2)
+$$
+
+-   Seed kernel = learned low-rank [IndexKernel]{.hl-purple}, with $k_{\mathrm{cont}}$ any stationary kernel — [Matérn 5/2]{.hl-orange} in our case study:
+
+$$
+\begin{aligned}
+k_{\mathrm{seed}}(i,j) &= \left(BB^{T} + \mathrm{diag}(\mathbf{v})\right)_{ij} \\[2pt]
+BB^{T} &\text{ has unit diagonal}, \qquad \mathbf{v} \ge 0
+\end{aligned}
+$$
+
+-   2 continuous params + 35 seeds = [37-dim input]{.hl-red} — at the edge of traditional BO guidance [@garnett2023bayesian;@frazier2018tutorial]
+
+:::
+::: {.column width="42%"}
+
+-   Built on GPyTorch's `MultiTaskGP` [@gardner2018gpytorch]; shipped as `SeedlingGP` in `adaptive_ts`
+
+::: {.highlight-box}
+**One-hot (naive):** 35 independent indicator columns — seed levels treated as [uncorrelated]{.hl-red}, lengthscales uninterpretable in 37-D
+
+**SeedlingGP:** $BB^{T} + \mathrm{diag}(\mathbf{v})$ learns [seed embeddings]{.hl-purple} — seeds sharing a [zone structure]{.hl-green} stay correlated across RNG streams
+:::
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. In the MetaRVM case study the 35 seeds are not interchangeable: 7 importation
+distributions crossed with 5 RNG streams, so seeds that share a zone have related structure. A
+plain one-hot encoding would make each level independent and would inflate the input to 37
+dimensions — 2 continuous parameters plus 35 indicators — where lengthscales become hard to
+interpret and traditional BO guidance breaks down. SeedlingGP instead uses an ICM-style product
+kernel: a standard continuous kernel (Matern 5/2 here) times a learned seed kernel of IndexKernel
+form, BB^T + diag(v), with BB^T constrained to unit diagonal and v non-negative. The rows of B are
+learned seed embeddings: seeds in the same zone end up correlated even across different RNG
+streams — exactly the structure we want the emulator to exploit. Implementation reuses GPyTorch's
+MultiTaskGP by feeding the seed column into the task-correlation matrix.
+:::
+
+## Multiple Ground Truths {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="46%"}
+
+-   We generate [7 ground-truth scenarios]{.hl-orange}: the initial infections start [entirely in one HCEZ]{.hl-amber} (experiments 1–6), or [uniformly across all six]{.hl-amber} (experiment 7) — table on the right
+-   Each ground truth is simulated across ranges of $\mathrm{ts}$ and $E_{ini}$ — the observed data we calibrate against
+-   The seed space mirrors the ground truths: [7 distributions × 5 RNG streams = 35 seeds]{.hl-orange}, emulated with [`SeedlingGP`]{.hl-blue}
+
+::: {.highlight-box}
+**Question:** do accepted trajectories (aggregate RMSE < 500) concentrate in the *true* importation zone?
+:::
+:::
+::: {.column width="54%"}
+::: {style="font-size:0.8em;"}
+
+| Exp. | North/Central | Near South | Northwest | Southwest | West | Far South |
+|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| 1 | $1$ | $0$ | $0$ | $0$ | $0$ | $0$ |
+| 2 | $0$ | $1$ | $0$ | $0$ | $0$ | $0$ |
+| 3 | $0$ | $0$ | $1$ | $0$ | $0$ | $0$ |
+| 4 | $0$ | $0$ | $0$ | $1$ | $0$ | $0$ |
+| 5 | $0$ | $0$ | $0$ | $0$ | $1$ | $0$ |
+| 6 | $0$ | $0$ | $0$ | $0$ | $0$ | $1$ |
+| 7 | $1/6$ | $1/6$ | $1/6$ | $1/6$ | $1/6$ | $1/6$ |
+
+:::
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+initial infected distribution per HCEZ (paper Table 1) — experiment $i$ seeds zone $i$; experiment 7 is uniform
+:::
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. To test whether TOO recovers the importation zone, we generate seven ground-truth
+epidemics: experiments 1-6 put the entire initial infected distribution in one HCEZ (see table), and
+experiment 7 spreads it uniformly across all six zones. Each ground truth is simulated over a range
+of ts and E_ini values to produce the observed data. The search space mirrors this: the same 7
+distributions crossed with 5 RNG streams gives the 35-seed space, emulated with SeedlingGP so that
+seeds sharing a zone are correlated. The workflow runs 350 initial simulations (10 parameterizations
+x 35 seeds) plus 350 acquired with normalizing flows; acquired trajectories with aggregate RMSE
+below 500 across zones count as accepted. The highlight-box question — does the accepted proportion
+concentrate in the true importation zone — is answered by the per-zone accepted-trajectory map from
+the paper.
+:::
+
+## Case Study Results: Recovering the Importation Zone {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="46%"}
+
+-   Design: [350 initial sims]{.hl-orange} (10 parameterizations × [35 seeds]{.hl-orange}) + [350 acquired]{.hl-orange} by the workflow ([`SeedlingGP`]{.hl-blue} + `NormalizingFlowsStrategy`)
+-   Accept acquired trajectories with [aggregate RMSE < 500]{.hl-orange} across zones (right)
+-   [North/Central]{.hl-amber} and [Southwest]{.hl-amber} ground truths show the highest accepted proportions — North/Central has the strongest signal (the Loop mixes most with the city)
+-   [Far South]{.hl-amber} ground truth → accepted trajectories concentrate in adjacent [Near South]{.hl-amber}, consistent with the [mixing matrix]{.hl-blue}
+
+::: {.highlight-box}
+TOO recovers *where* the epidemic started — the [importation zone]{.hl-green} — not just matching trajectories. Implications for [surveillance and resource allocation]{.hl-amber}.
+:::
+:::
+::: {.column width="54%"}
+![](figures/paper-figures/chicago-hcez-accepted-proportions.png){width="100%" fig-alt="Paper figure: six panels, one per ground-truth importation zone; each shows a Chicago map with the proportion of accepted trajectories starting in each HCEZ. Accepted proportions concentrate in the true zone, strongest for North/Central; for the Far South ground truth they concentrate in adjacent Near South."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+Paper Fig.: proportion of accepted trajectories (aggregate RMSE < 500) per HCEZ, one panel per ground-truth importation zone
+:::
+:::
+:::
+:::
+
+::: notes
+About 4 minutes. This answers the question from the Multiple Ground Truths slide. Each panel is one
+ground-truth experiment — 700 simulations each: 350 initial (10 parameterizations x 35 seeds)
+plus 350 acquired by the workflow with SeedlingGP and the normalizing flows grid strategy. We
+accept acquired trajectories with aggregate RMSE below 500 across the zones and map, per panel, the
+proportion of accepted trajectories that started in each HCEZ. Read it as belief about where the
+epidemic began. North/Central and Southwest ground truths are recovered most strongly — North/Central
+because the Loop is the central business district with the highest cross-zone mixing. The Far South
+ground truth is interesting: its accepted trajectories concentrate in the adjacent Near South zone,
+which matches the mixing matrix showing considerable flow between those two. So yes — the importation
+zone is identifiable from accepted trajectories, which matters for retrospective analysis and for
+targeting surveillance resources. Next: what we are working on.
+:::
+
+## Future Work {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="55%"}
+
+-   Recap: [TOO]{.hl-amber} discovers $(x,r)$ pairs whose trajectories match the data; `adaptive_ts` packages [emulator]{.hl-blue} + [grid strategy]{.hl-purple} + [seed expansion]{.hl-amber} into one `Workflow`
+-   [Multi-output emulators]{.hl-blue} — calibrate full time-series outputs directly — in development
+-   [Competing objectives]{.hl-purple}, plus more [emulators]{.hl-blue} (e.g. TabPFN) and [acquisition functions]{.hl-purple}
+-   Contributions welcome — the package is public and open-source
+
+:::
+::: {.column width="45%"}
+::: {.highlight-box}
+**Try it yourself:** `pip install adaptive_ts`
+
+Code, data, and worked examples: github.com/emews/wsc2026-TOO-tutorial
+:::
+
+::: {style="text-align:center;margin-top:10px;"}
+![](figures/explanatory/repo-qr.png){height="150px" fig-alt="QR code linking to github.com/emews/wsc2026-TOO-tutorial."}
+:::
+
+::: {style="font-size:0.62em;color:#555;margin-top:14px;"}
+Funding: NSF 2200234; NIH R01AI158666, R01DA055502; DOE DE-AC02-06CH11357 (Argonne); BRaVE.
+:::
+:::
+:::
+:::
+
+::: notes
+About 2 minutes, then Q&A. Recap the arc: expectation-based calibration averages over stochasticity;
+TOO instead learns (parameter, seed) pairs whose individual trajectories match the data, via an
+emulator, an adaptive grid strategy, and seed expansion — all wired together in the adaptive_ts
+Workflow class. What is next: multi-output emulators so we can calibrate whole time series rather
+than a scalar SSE; handling competing objectives; and plugging in newer emulators and acquisition
+functions as they mature — the sklearn-like API makes that easy. Everything in this tutorial is
+public: the package on PyPI and the repo with code, data, and worked examples at
+github.com/emews/wsc2026-TOO-tutorial. Funding acknowledgments on the slide. Thank the team and
+open for questions — we have buffer time left in the session.
+:::
+
+## References {.unnumbered}
+
+::: {#refs}
 :::
