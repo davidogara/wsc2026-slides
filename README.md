@@ -1,17 +1,19 @@
 ## Slides for AdaptiveTS Tutorial Paper
 
-*   The slides are available at 
+*   The slides are available at `index.qmd`
 
 ## Building the slide deck
 
 Do the following:
-    *   clone the repository
+
+*  Clone the repository:
 
 ```
 https://github.com/davidogara/wsc2026-slides.git
 ```
 
-    *   Sync with uv
+*   Sync with uv:
+
 ```
 uv sync
 ```
