@@ -252,6 +252,115 @@ choice — it samples from the surrogate posterior, so it needs no tuning knobs 
 large batches, which matters on HPC. These are exactly the ingredients inside adaptive_ts.
 :::
 
+
+## Emulation: Modeling Computer Experiments {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="48%"}
+
+-   An [emulator (surrogate)]{.hl-blue} is a lightweight statistical approximation of an expensive simulator
+-   Standard tool: [Gaussian process regression (GPR)]{.hl-blue} — flexibly models nonlinear responses with [well-calibrated uncertainty]{.hl-green}
+-   Gives [uncertainty-aware predictions at untried inputs]{.hl-blue} — the basis of Bayesian optimization
+
+
+:::
+::: {.column width="52%"}
+::: {style="position:relative;width:100%;aspect-ratio:419.904/320.168;"}
+![](figures/explanatory/GP_0.svg){.fragment style="position:absolute;top:0;left:0;width:100%;margin:0;" fig-alt="Frame 1: GP prior over functions before any simulator runs — wide uncertainty band everywhere."}
+![](figures/explanatory/GP_1.svg){.fragment style="position:absolute;top:0;left:0;width:100%;margin:0;" fig-alt="Frame 2: first simulator runs observed — posterior mean bends toward the points and the uncertainty band starts to pinch."}
+![](figures/explanatory/GP_2.svg){.fragment style="position:absolute;top:0;left:0;width:100%;margin:0;" fig-alt="Frame 3: more runs observed — posterior mean tracks the data, band narrow at observed points and wide between them."}
+:::
+
+:::
+:::
+:::
+
+::: notes
+About 2 minutes. Start with the idea of an emulator: the simulator may take minutes to hours per
+run, so we fit a cheap statistical surrogate instead and query that. The standard surrogate is a
+Gaussian process: a prior over smooth functions, which after observing a few simulator runs becomes
+a posterior — the right panel steps through this frame by frame (click to advance). Watch the
+posterior mean bend toward the observed points while the uncertainty band pinches at them and stays
+wide between them: the GP tells us not just its best guess at an untried input, but how confident
+that guess is. That calibrated uncertainty is exactly what Bayesian optimization needs to decide
+what to simulate next. This is the machinery inside every emulator class in adaptive_ts.
+:::
+
+
+## Bayesian Optimization: Sample-Efficient Acquisition {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="48%"}
+
+-   BO is a set of techniques for [sample-efficient optimization]{.hl-purple} — ideal when each evaluation is [expensive]{.hl-orange} (hours per simulation run)
+-   The loop (right): [fit the emulator]{.hl-blue} on all runs so far → [acquire the next point(s)]{.hl-purple} → simulate → repeat
+-   Acquisition rule — [Thompson sampling]{.hl-amber}: draw a sample from the surrogate's [posterior predictive]{.hl-blue} and take the [minimum]{.hl-orange} [@thompson1933likelihood;@garnett2023bayesian]
+-   TS balances [exploration vs. exploitation]{.hl-green} with [no extra tuning]{.hl-green} and natively supports [large batches]{.hl-orange} — HPC-friendly
+
+:::
+::: {.column width="52%"}
+![](figures/explanatory/BO.svg){width="100%" fig-alt="Bayesian optimization on a 1-D objective: light-red curves are Thompson sample realizations drawn from the GP posterior predictive, all pinned at the observed runs (black dots); red stars mark each sample's minimum — together the batch of next acquisitions."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+BO acquisition: [Thompson samples]{.hl-red} (light red) pinned at observed runs (dots); red stars = each sample's [minimum]{.hl-orange} → a [batch of next acquisitions]{.hl-orange}
+:::
+:::
+:::
+:::
+
+::: notes
+About 2 minutes. Bayesian optimization is the sample-efficient way to optimize expensive black-box
+functions: each evaluation costs a simulation run, so we cannot afford a grid. The loop is simple —
+fit the emulator on everything observed, use an acquisition function to pick the next point(s),
+simulate, repeat. Our acquisition rule is Thompson sampling: instead of hand-designing an
+exploration-exploitation tradeoff, we literally draw one function from the GP posterior predictive
+and take its minimum. That automatically explores where uncertainty is high and exploits where the
+posterior mean is low, needs no tuning hyperparameters, and extends naturally to batches of points —
+which is what lets us use HPC nodes in parallel. On the right, each light-red curve is one draw from
+the posterior predictive; the red stars are where each sample bottoms out, and together they are the
+batch we simulate next. In adaptive_ts, the grid strategy's sample method
+is exactly this step; next we see how TOO adds the random seed into the picture.
+:::
+
+## Trajectory-Oriented Optimization: An Introduction {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="52%"}
+
+-   Many complex computational models exhibit [path dependence]{.hl-blue} where early actions have far-reaching outcomes [@fadikar2023trajectory]
+-   Thus, the same parameterization $x$ can yield widely different outcomes — one per [random seed]{.hl-amber} $r$ (right panel)
+-   Aggregating over replicates induces a [loss of trajectory-level identifiability]{.hl-red}
+
+::: {.highlight-box}
+**TOO:** search for [parameter–seed pairs]{.hl-amber} $(x, r)$ whose simulated trajectory matches the observed data:
+
+$$A_{\delta} = \left\{(x,r) : d\!\left(f(x,r),\, y_{\mathrm{obs}}\right) \leq \delta\right\}$$
+:::
+:::
+::: {.column width="48%"}
+![](figures/explanatory/crnGP_example_gray.svg){width="100%" fig-alt="Simulator output y versus parameter x for three random seeds (all gray). A standard emulator that averages over seeds (hetGP, gray, dashed uncertainty bands) cannot tell which (x, r) pair reproduces the data."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+standard emulator [averages over seeds]{.hl-red} (gray mean ± bands) — [which $(x,r)$ matches the data?]{.hl-amber} unclear
+:::
+:::
+:::
+:::
+
+::: notes
+About 2 minutes — this is the conceptual heart of the talk. Many computational models are path
+dependent: the same parameterization x can produce widely different trajectories depending on the
+random seed r — the right panel shows three seeds as separate curves, but a standard emulator sees
+only the gray average with wide bands and cannot tell which (x, r) reproduces the observed data.
+Aggregating over replicates therefore loses trajectory-level identifiability. TOO instead searches
+for parameter-seed pairs (x, r) whose trajectory falls in the acceptance set A_delta — pairs within
+distance delta of the observed data. Keep this slide short and move to the colored curves next,
+which show what happens when the emulator is seed-aware.
+:::
+
 ## Trajectory-Oriented Optimization: Pairing parameters and random seeds {.body-near-title}
 
 ::: {.slide-body}
@@ -359,13 +468,13 @@ emulator API and the alternatives.
 
 :::
 ::: {.column width="45%"}
-![](figures/explanatory/repastSIR_positions.svg){height="235px" fig-alt="50x50 grid of 2000 agents (blue) with the index case (red) at the center (25,25)."}
+![](figures/explanatory/repastSIR_positions.svg){height="350px" fig-alt="50x50 grid of 2000 agents (blue) with the index case (red) at the center (25,25)."}
 
 ::: {style="text-align:center;font-size:0.68em;color:#555;margin:6px 0 10px;"}
 index case (red) at center $(25,25)$ — seed $r=0$
 :::
 
-![](figures/explanatory/repastSIR_init_sims.svg){height="270px" fig-alt="Epidemic curves (infected vs time) colored by transmission probability beta, showing wide variance in outbreak size and timing."}
+![](figures/explanatory/repastSIR_init_sims.svg){height="220px" fig-alt="Epidemic curves (infected vs time) colored by transmission probability beta, showing wide variance in outbreak size and timing."}
 
 ::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:6px;"}
 outbreak curves colored by $\beta$ — [wide variance in size and timing]{.hl-red}
@@ -575,12 +684,48 @@ results later, note that this plain GP does NOT model the seed structure — tha
 wins. Next: grid strategies.
 :::
 
+## `adaptive_ts`: Why a Grid Strategy? {.body-near-title}
+
+::: {.slide-body}
+::: {.columns}
+::: {.column width="44%"}
+
+-   Every workflow iteration must propose a [candidate grid of acquisitions]{.hl-blue} over $(x,r)$ pairs — each strategy implements a `sample()` method and takes `ndim`, `nseeds`, `ngrid` (default 100)
+-   Calibration-consistent parameters may occupy a [small volume]{.hl-red} of the search space → candidates should [concentrate near the region of interest]{.hl-green} (right) [@fadikar2025adaptive]
+
+::: {.highlight-box}
+**Question:** how do we pick the next batch of $(x,r)$ without gridding exhaustively?
+→ [adaptive grid strategies]{.hl-purple}: filter the candidates, then densify around promising regions
+:::
+:::
+::: {.column width="56%"}
+![](figures/explanatory/example_BO_2x4.png){width="100%" fig-alt="From Fadikar et al. 2026 (Staying on Track): BO iterations 1, 2, 10, 16. Panel (a) top row: proposed candidate design points (vertical lines) with observed replicates; bottom row: crnGP posterior per replicate with uncertainty bands. Acquisitions concentrate near the true optimum (red dashed line) by iteration 16. Panel (b): zoom on the final region, per-replicate posteriors agreeing near the optimum."}
+
+::: {style="text-align:center;font-size:0.68em;color:#555;margin-top:8px;"}
+Fadikar et al. 2026, "Staying on Track" — (a) candidate [design]{.hl-blue} (top) and crnGP posterior (bottom) across iterations; (b) zoom: acquisitions pile up near the true optimum (red dashed)
+:::
+:::
+:::
+:::
+
+::: notes
+About 3 minutes. Before naming any strategy, the workflow needs an answer to a basic question: each
+iteration, where do we simulate next? We must propose a candidate grid of (x, r) acquisitions — in
+adaptive_ts every grid strategy implements a sample() method with ndim, nseeds, and ngrid (100
+candidates by default). A brute-force grid is infeasible, and the figure from Fadikar et al. 2025
+(staying on track) shows why focus matters: read panel (a) left to right — the top row is the
+proposed design, the bottom row the crnGP posterior per replicate. Early iterations sample broadly;
+by iteration 16 the design has densified around the true optimum (red dashed line), and panel (b)
+shows the per-replicate posteriors all agreeing there. Calibration-consistent parameters often occupy
+a small volume of the space, so the grid strategy should concentrate candidates near the region of
+interest. That is exactly what the adaptive strategies on the next slide do.
+:::
+
 ## `adaptive_ts`: Grid Strategies {.body-near-title}
 
 ::: {.slide-body}
 
--   The grid strategy proposes a [candidate grid of acquisitions]{.hl-blue} over continuous parameters $x$ and discrete seeds $r$ — every strategy implements a `sample()` method and takes `ndim`, `nseeds`, `ngrid` (default 100)
--   Calibration-consistent parameters may occupy a [small volume]{.hl-red} of the search space → adaptive strategies [promote sampling near the region of interest]{.hl-green}
+-   Two families of grid strategies — all share the `sample()` interface over continuous $x$ (unit hypercube) and integer seeds $r$
 
 ::: {.columns .method-panels}
 ::: {.column width="50%"}
@@ -608,17 +753,15 @@ Users keep continuous inputs on the unit hypercube (e.g. `scipy.stats.qmc.rescal
 :::
 
 ::: notes
-About 4 minutes. The grid strategy decides where to sample next. All strategies share the same
-interface — a sample method — and the parameters ndim, nseeds, ngrid (100 candidates by
-default). Non-adaptive options: FixedGrid fixes the grid up front (useful when locations are
-physical, e.g. sensor sites), and LHSGrid draws a fresh Latin hypercube each iteration but always
-over the whole unit hypercube — it never uses what we have learned. The adaptive strategies fix
-that: AdaptiveGridStrategy draws an LHS, filters it with importance weights computed from the
-emulator (likelihood given the observed data), then densifies via Metropolis-Hastings-like
-proposals around the filtered points — that pseudocode is Algorithm 1 in the paper, in the
-backup slides. NormalizingFlowsStrategy instead trains a normalizing flow (masked autoregressive
-flow from nflows) on the filtered points and samples from it directly; flows need data, so the
-package can save and retrain the flow each iteration rather than refitting from scratch.
+About 4 minutes. Now the concrete strategies, building on the previous slide's motivation. Non-adaptive:
+FixedGrid fixes the grid up front (useful when locations are physical, e.g. sensor sites), and LHSGrid
+draws a fresh Latin hypercube each iteration but always over the whole unit hypercube — it never uses
+what we have learned. The adaptive strategies fix that: AdaptiveGridStrategy draws an LHS, filters it
+with importance weights computed from the emulator (likelihood given the observed data), then densifies
+via Metropolis-Hastings-like proposals around the filtered points — that pseudocode is Algorithm 1 in
+the paper, in the backup slides. NormalizingFlowsStrategy instead trains a normalizing flow (masked
+autoregressive flow from nflows) on the filtered points and samples from it directly; flows need data,
+so the package can save and retrain the flow each iteration rather than refitting from scratch.
 :::
 
 ## `adaptive_ts`: Seed Expansion {.body-near-title}
@@ -663,7 +806,7 @@ nexpansion (how many candidates to draw when expanding).
 
 :::
 ::: {.column width="70%"}
-::: {.compact-code}
+::: {.compact-code .code-lg}
 ```python
 from scipy.stats.qmc import LatinHypercube
 from adaptive_ts import Workflow
@@ -716,7 +859,7 @@ through a workflow framework like EMEWS — the simulator and the search are dec
 
 :::
 ::: {.column width="64%"}
-::: {.compact-code}
+::: {.compact-code .code-lg}
 ```python
 X0, Y0 = get_data("...") # read in some starting data
 nsims = len(Y0)

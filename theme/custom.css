@@ -452,6 +452,12 @@ section[data-state="title-slide"] h1 {
   line-height: 1.3;
 }
 
+/* Larger code block for slides where the code itself is the focus. */
+.reveal .compact-code.code-lg pre {
+  font-size: 0.55em;
+  line-height: 1.3;
+}
+
 /* Let long inline code tokens wrap instead of overflowing their column. */
 .reveal .columns code {
   overflow-wrap: anywhere;
