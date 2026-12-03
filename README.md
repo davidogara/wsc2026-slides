@@ -6,22 +6,17 @@
 
 Do the following:
 
-*  Clone the repository:
+*   Clone the repository
+*   Sync with `uv`
+*   Render
 
 ```
-https://github.com/davidogara/wsc2026-slides.git
-```
-
-*   Sync with uv:
-
-```
+git clone https://github.com/davidogara/wsc2026-slides.git
 uv sync
-```
-
-*   Render:
-
-```
 quarto render
 ```
 
 The slides will be available at `docs/index.html`
+
+
+
