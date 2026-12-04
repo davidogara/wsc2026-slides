@@ -24,7 +24,7 @@ execute:
   cache: false
 ---
 
-## Welcome
+## Welcome {.text-lg}
 
 :::::::: slide-body
 :::::: columns
@@ -174,7 +174,7 @@ run with a different seed is a different trajectory. Keep that in mind; it is th
 of today.
 :::
 
-## Why Calibrate Epi Models?
+## Why Calibrate Epi Models? {.text-xl}
 
 ::: {.slide-body}
 
@@ -195,7 +195,7 @@ counterfactuals, intervention planning, surveillance — inherits the quality of
 This is the paper's framing: calibration is the point of departure, so getting it right matters.
 :::
 
-## Decision Support: UQ and Time-to-Solution
+## Decision Support: UQ and Time-to-Solution {.text-xl}
 
 ::: {.slide-body}
 
@@ -217,7 +217,7 @@ we search (the calibration method) determines which plausible futures we discove
 "missed matches" problem we will make concrete with the toy model next.
 :::
 
-## Our Toolbox: Emulation + Bayesian Optimization {.body-near-title}
+## Our Toolbox: Emulation + Bayesian Optimization {.body-near-title .text-xl}
 
 ::: {.slide-body}
 ::: {.columns .method-panels}
@@ -253,7 +253,7 @@ large batches, which matters on HPC. These are exactly the ingredients inside ad
 :::
 
 
-## Emulation: Modeling Computer Experiments {.body-near-title}
+## Emulation: Modeling Computer Experiments {.body-near-title .text-xl}
 
 ::: {.slide-body}
 ::: {.columns}
@@ -288,7 +288,7 @@ what to simulate next. This is the machinery inside every emulator class in adap
 :::
 
 
-## Bayesian Optimization: Sample-Efficient Acquisition {.body-near-title}
+## Bayesian Optimization: Sample-Efficient Acquisition {.body-near-title .text-md}
 
 ::: {.slide-body}
 ::: {.columns}
@@ -324,7 +324,7 @@ batch we simulate next. In adaptive_ts, the grid strategy's sample method
 is exactly this step; next we see how TOO adds the random seed into the picture.
 :::
 
-## Trajectory-Oriented Optimization: An Introduction {.body-near-title}
+## Trajectory-Oriented Optimization: An Introduction {.body-near-title .text-md}
 
 ::: {.slide-body}
 ::: {.columns}
@@ -361,7 +361,7 @@ distance delta of the observed data. Keep this slide short and move to the color
 which show what happens when the emulator is seed-aware.
 :::
 
-## Trajectory-Oriented Optimization: Pairing parameters and random seeds {.body-near-title}
+## Trajectory-Oriented Optimization: Pairing parameters and random seeds {.body-near-title .text-md}
 
 ::: {.slide-body}
 ::: {.columns}
@@ -458,7 +458,7 @@ emulator API and the alternatives.
 
 ::: {.slide-body}
 ::: {.columns}
-::: {.column width="55%"}
+::: {.column .text-lg width="55%"}
 
 -   A simple [agent-based SIR model]{.hl-blue}, built with `repast4py`
 -   [2000 agents]{.hl-orange} on a 50×50 grid, all Susceptible except one [index infection]{.hl-amber}
@@ -536,7 +536,7 @@ question in the highlight box — how do we search (x, r) efficiently under a bu
 exactly what the adaptive_ts workflow answers. Next: the package.
 :::
 
-## `adaptive_ts`: Three Components {.body-near-title}
+## `adaptive_ts`: Three Components {.body-near-title .text-lg}
 
 ::: {.slide-body}
 
@@ -558,7 +558,7 @@ Preloaded: `crnGPEmulator`, `GaussianProcessEmulator`, `SeedlingGP`, `TabPFN` �
 
 Proposes candidate $(x,r)$ locations to simulate next.
 
-Non-adaptive: `FixedGrid`, `LHSGrid`. Adaptive: `AdaptiveGridStrategy`, `NormalizingFlowsStrategy`.
+Non-adaptive: `FixedGrid`, `LHSGrid`. Adaptive: `AdaptiveGridStrategy`, `NormalizingFlowsStrategy`
 
 :::
 ::: {.column width="34%"}
@@ -603,7 +603,7 @@ shared rng. The next three slides zoom into the emulator; grid and expansion fol
 -   Assumptions: continuous inputs on the [unit hypercube]{.hl-amber}, seeds as [integers]{.hl-amber}; scalar objective (log SSE vs. data, standardized)
 
 :::
-::: {.column width="58%"}
+::: {.column .code-xl width="58%"}
 ```python
 class BaseEmulator:
     """
@@ -641,14 +641,14 @@ scalar — log sum-of-squared-errors vs. the observed trajectory, standardized.
 
 ::: {.slide-body}
 ::: {.columns}
-::: {.column width="38%"}
+::: {.column .text-lg width="38%"}
 
 -   Implementing a [scikit-learn]{.hl-blue} model is [straightforward]{.hl-green}: subclass `BaseEmulator`, delegate `fit`/`predict` to the wrapped model
 -   `sample` draws from the posterior via `rng.multivariate_normal(mean, cov)` — what [Thompson sampling]{.hl-purple} consumes
 -   A full version ships in the package as [`GaussianProcessEmulator`]{.hl-blue}
 
 :::
-::: {.column width="62%"}
+::: {.column .code-md width="62%"}
 ```python
 import numpy as np
 from sklearn.gaussian_process import GaussianProcessRegressor as GPR
@@ -727,7 +727,7 @@ interest. That is exactly what the adaptive strategies on the next slide do.
 
 -   Two families of grid strategies — all share the `sample()` interface over continuous $x$ (unit hypercube) and integer seeds $r$
 
-::: {.columns .method-panels}
+::: {.columns .method-panels .text-md}
 ::: {.column width="50%"}
 
 ### Non-adaptive
@@ -764,7 +764,7 @@ autoregressive flow from nflows) on the filtered points and samples from it dire
 so the package can save and retrain the flow each iteration rather than refitting from scratch.
 :::
 
-## `adaptive_ts`: Seed Expansion {.body-near-title}
+## `adaptive_ts`: Seed Expansion {.body-near-title .text-lg}
 
 ::: {.slide-body}
 
@@ -795,7 +795,7 @@ nexpansion (how many candidates to draw when expanding).
 
 ::: {.slide-body}
 ::: {.columns}
-::: {.column width="30%"}
+::: {.column width="29%"}
 
 -   Pick the three components:
     -   [emulator]{.hl-blue}: `crnGPEmulator` (Matérn 5/2 covariance)
@@ -805,8 +805,8 @@ nexpansion (how many candidates to draw when expanding).
 -   `Dataset` holds all simulated `(X, Y)` so far
 
 :::
-::: {.column width="70%"}
-::: {.compact-code .code-lg}
+::: {.column width="71%"}
+::: {.code-md}
 ```python
 from scipy.stats.qmc import LatinHypercube
 from adaptive_ts import Workflow
@@ -848,7 +848,7 @@ through a workflow framework like EMEWS — the simulator and the search are dec
 
 ::: {.slide-body}
 ::: {.columns}
-::: {.column width="36%"}
+::: {.column .text-sm width="36%"}
 
 -   Loop until the [budget]{.hl-orange} is reached:
     1.  `fit_surrogate(X, Y)` — retrain the emulator on all data
@@ -859,7 +859,7 @@ through a workflow framework like EMEWS — the simulator and the search are dec
 
 :::
 ::: {.column width="64%"}
-::: {.compact-code .code-lg}
+::: {.code-md}
 ```python
 X0, Y0 = get_data("...") # read in some starting data
 nsims = len(Y0)
@@ -934,7 +934,7 @@ what recovers good (x, r) pairs under a realistic budget. Next: the bigger Chica
 
 ::: {.slide-body}
 ::: {.columns}
-::: {.column width="50%"}
+::: {.column width="58%"}
 
 -   [`MetaRVM`]{.hl-blue}: a [metapopulation respiratory-virus model]{.hl-blue} built for [CDPH]{.hl-amber} decision support — six [Healthy Chicago zones (HCEZ)]{.hl-amber}, [~2.56M people]{.hl-orange}, coupled by [ChiSIM mixing matrices]{.hl-blue} (right) [@fadikar2025developing;@macal2018chisim;@ozik2021population]
 -   Where the outbreak [starts]{.hl-amber} changes its geospatial spread: the Loop-heavy North/Central zone mixes most with the rest of the city
@@ -945,9 +945,9 @@ what recovers good (x, r) pairs under a realistic budget. Next: the bigger Chica
 **Key question:** can TOO recover *which zone* seeded the epidemic — the importation pattern — not just matching trajectories?
 :::
 :::
-::: {.column width="50%"}
+::: {.column width="42%"}
 ::: {style="text-align:center;"}
-![](figures/chicago_map_zones.png){height="285px" fig-alt="Map of Chicago divided into its six Healthy Chicago zones (HCEZ)."}
+![](figures/chicago_map_zones.png){height="270px" fig-alt="Map of Chicago divided into its six Healthy Chicago zones (HCEZ)."}
 :::
 
 ::: {style="text-align:center;font-size:0.68em;color:#555;margin:6px 0 10px;"}
@@ -1123,7 +1123,7 @@ zone is identifiable from accepted trajectories, which matters for retrospective
 targeting surveillance resources. Next: what we are working on.
 :::
 
-## Future Work {.body-near-title}
+## Future Work {.body-near-title .text-lg}
 
 ::: {.slide-body}
 ::: {.columns}

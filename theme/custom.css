@@ -222,6 +222,10 @@ section[data-state="title-slide"] h1 {
   padding-left: 1.2em !important;
 }
 
+/* Let the box padding alone set the inner spacing. */
+.reveal .highlight-box > :first-child { margin-top: 0; }
+.reveal .highlight-box > :last-child { margin-bottom: 0; }
+
 /* ---------------------------
    FRAGMENT ANIMATIONS
 ---------------------------- */
@@ -408,6 +412,13 @@ section[data-state="title-slide"] h1 {
   padding-top: 12px;
 }
 
+/* Larger body text for sparse slides; the frame heading keeps its fixed size.
+   Put the class on the slide heading, or on a single column inside the body. */
+.reveal .text-sm .slide-body, .reveal .slide-body .text-sm { font-size: 1.07em; }
+.reveal .text-md .slide-body, .reveal .slide-body .text-md { font-size: 1.15em; }
+.reveal .text-lg .slide-body, .reveal .slide-body .text-lg { font-size: 1.25em; }
+.reveal .text-xl .slide-body, .reveal .slide-body .text-xl { font-size: 1.5em; }
+
 /* Workflow slides use explicit spacing rather than oversized centered content. */
 .reveal .workflow-slide .slide-body {
   height: auto;
@@ -455,6 +466,16 @@ section[data-state="title-slide"] h1 {
 /* Larger code block for slides where the code itself is the focus. */
 .reveal .compact-code.code-lg pre {
   font-size: 0.55em;
+  line-height: 1.3;
+}
+
+/* Code blocks above the 0.55em default, for sparse slides; pick the largest that avoids horizontal scroll. */
+.reveal .code-md pre {
+  font-size: 0.68em;
+  line-height: 1.3;
+}
+.reveal .code-xl pre {
+  font-size: 0.76em;
   line-height: 1.3;
 }
 
