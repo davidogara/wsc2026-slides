@@ -145,34 +145,26 @@ One minute. Introduce the team: we are the Modeling, Simulation and High-Perform
 :::
 
 
-## Our Setting: Systems Science for Decision Support {.body-near-title}
+## Our Setting: Systems Science for Decision Support {.cdph-slide}
 
-::: {.slide-body}
-::: {.columns}
-::: {.column width="55%"}
-
-- Real-world [systems]{.hl-amber} are heterogeneous, nonlinear, and interactive
-- We operationalize them as complex [stochastic computational models]{.hl-blue}
-- A canonical use case: [epidemics of communicable disease]{.hl-blue}
-
-![](figures/explanatory/chicago_map.svg){height="430px" fig-alt="Map of Chicago's six Healthy Chicago zones (HCEZ), previewing the MetaRVM case study."}
-
-:::
-::: {.column width="45%"}
-![](figures/explanatory/sir-compartmental.svg){width="100%" fig-alt="Compartmental SIR diagram: Susceptible to Infected at rate beta, Infected to Recovered at rate gamma; stochastic transitions mean each run is a different trajectory."}
-:::
-:::
-:::
+```{=html}
+<!-- Article screenshot with the URL, a highlight around the Arwady quote, and the quote enlarged below. -->
+<div class="cdph-quote">
+  <div class="cdph-shot"><img src="figures/CDPH.png" alt="Chicago magazine article '67 Days to Lockdown' with a quote from CDPH Commissioner Allison Arwady."/></div>
+  <a class="cdph-link" href="https://www.chicagomag.com/chicago-magazine/march-2021/67-days-to-lockdown/">https://www.chicagomag.com/chicago-magazine/march-<br/>2021/67-days-to-lockdown/</a>
+  <div class="cdph-box"></div>
+  <p class="cdph-big">Argonne National Lab built what’s called an agent-based model specifically for Chicago that predated COVID and mimics the movement of its 2.7 million residents. All the gyms, schools, and businesses are built in, and it [takes into account] how people interact throughout the day. So pretty early on, we connected with them to start thinking about using that Chicago model for COVID.</p>
+</div>
+```
 
 ::: notes
-About 2 minutes. Set the stage: we work in systems science for decision support — systems
-with heterogeneity, nonlinearity, and interaction, operationalized as stochastic computational
-models. Epidemics are the canonical use case: high-stakes, open, nonlinear, noisy systems, and
-the recent pandemic showed how much rides on these models. The left panel previews our real
-setting — the six Healthy Chicago zones in the MetaRVM case study later today; the right panel
-is the classic compartmental SIR. Note its last line — because transitions are stochastic, every
-run with a different seed is a different trajectory. Keep that in mind; it is the whole point
-of today.
+CDPH Commissioner Allison Arwady, quoted in Chicago magazine's "67 Days to Lockdown" (March 2021), on how the city connected with Argonne early in the pandemic to use the Chicago agent-based model for COVID.
+:::
+
+## {.no-title background-image="figures/Rapid_evolution.png" background-size="contain" background-color="#ffffff" data-state="image-slide"}
+
+::: notes
+CityCOVID: 2.7 million agents moving hourly between 1.2 million locations in Chicago, built with Repast and run with EMEWS on Argonne's Theta supercomputer. From March to July 2020 the policy and epidemiology questions kept changing, from which mitigations to consider, to how to ease them, to place- and behavior-based risks, to reopening schools.
 :::
 
 ## Why Calibrate Epi Models? {.text-xl}

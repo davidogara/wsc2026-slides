@@ -412,6 +412,66 @@ section[data-state="title-slide"] h1 {
   padding-top: 12px;
 }
 
+/* Slides without a frame heading, and full-frame image slides that carry their own logo. */
+.reveal .no-title > h2 { display: none !important; }
+.image-slide .slide-logo, .image-slide .slide-menu-button { display: none !important; }
+
+/* CDPH quote slide: positions use the 2000x1251 frame of the original composite. */
+.reveal .cdph-quote {
+  position: relative;
+  width: 1007px;
+  height: 630px;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+.reveal .cdph-shot {
+  position: absolute;
+  left: 8.05%;
+  top: 0;
+  width: 86.05%;
+  height: 68.1%;
+  overflow: hidden;
+}
+.reveal .cdph-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+.reveal .cdph-link {
+  position: absolute;
+  left: 34.5%;
+  top: 26.6%;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 1.73cqw;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #111;
+  text-decoration: underline;
+}
+.reveal .cdph-box {
+  position: absolute;
+  left: 38.5%;
+  top: 42.1%;
+  width: 49.65%;
+  height: 20%;
+  border: 0.35cqw solid #e30000;
+  border-radius: 2cqw;
+}
+.reveal .cdph-big {
+  position: absolute;
+  left: 6.15%;
+  top: 69.8%;
+  width: 91.1%;
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2.3cqw;
+  line-height: 1.55;
+  color: #333;
+}
+
 /* Larger body text for sparse slides; the frame heading keeps its fixed size.
    Put the class on the slide heading, or on a single column inside the body. */
 .reveal .text-sm .slide-body, .reveal .slide-body .text-sm { font-size: 1.07em; }
