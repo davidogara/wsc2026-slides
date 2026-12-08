@@ -1,10 +1,10 @@
 ---
 title: "Trajectory-Oriented Optimization via Adaptive Thompson Sampling and Grid Refinement"
 subtitle: "A tutorial with the `adaptive_ts` package — Winter Simulation Conference 2026"
-author: "Presenter: David O'Gara, PhD"
+author: "Presenter: David O'Gara, PhD (with Jonathan Ozik, PhD)"
 affiliation: "Decision and Infrastructure Sciences"
 institute: "Argonne National Laboratory"
-date: today
+date: "December 9, 2026"
 date-format: long
 bibliography: refs.bib
 title-slide-attributes:
