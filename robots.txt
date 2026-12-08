@@ -1,0 +1,1 @@
+Sitemap: https://davidogara.github.io/wsc2026-slides/sitemap.xml
