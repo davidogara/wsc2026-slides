@@ -813,7 +813,7 @@ lhs = LatinHypercube(d=ndim)
 emulator = crnGPEmulator(covtype="Matern5_2")
 adapt_strategy = AdaptiveGridStrategy(
             ndim = ndim, nseeds = 5,  # 1 continuous parameter, 5 seeds
-            ngrid = 100, nTS_samp=30) # 100 candidates, 30 Thompson samples
+            ngrid = 100) # 100 candidates
 expansion_strategy = SeedExpansionBySims(
     nseeds = 5, nsims_expand = 50, # 5 seeds to start; expand every 50 sims
     nexpansion = 10) # number of new samples to draw when seed space is expanded
@@ -859,8 +859,9 @@ nsims = len(Y0)
 data = Dataset(X=X0, Y=Y0)
 while nsims < workflow.budget: # run workflow until budget is reached
     X, Y = data.X, data.Y
-    workflow.fit_surrogate(X, Y)
-    newX = workflow.sample_grid_strategy()
+    model = workflow.fit_surrogate(X, Y)
+    grid_samples = workflow.sample_grid_strategy()
+    newX = model.acquire(grid_samples,size=30)
     if workflow.check_for_expansion():
         X_expanded_seeds = workflow.sample_from_expansion(newX)
         newX = np.concatenate([newX, X_expanded_seeds], axis=0)
