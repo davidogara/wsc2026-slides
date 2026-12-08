@@ -7,6 +7,10 @@ institute: "Argonne National Laboratory"
 date: "December 9, 2026"
 date-format: long
 bibliography: refs.bib
+refs-per-slide: 7
+filters:
+  - path: split-refs.lua
+    at: post-quarto
 title-slide-attributes:
   data-background-image: figures/background-web.jpg
   data-background-size: cover
@@ -171,11 +175,11 @@ CityCOVID: 2.7 million agents moving hourly between 1.2 million locations in Chi
 
 ::: {.slide-body}
 
-- Epi models are built to be general — they must be [calibrated to a specific context]{.hl-amber} before they can support decisions [@kerr2021controlling;@DOG2025improving;@DOGTraceSTL2025]
-- Downstream uses: [counterfactuals]{.hl-blue}, [interventions]{.hl-blue}, forecasting [@ozik2021population]
+- Epidemiological models can be built to be general — but increasingly, they must be [calibrated to a specific context]{.hl-amber} to be used for decision support [@kerr2021controlling;@DOG2025improving;@DOGTraceSTL2025]
+- Downstream uses: [counterfactuals]{.hl-blue} [@fadikarUncertaintyAwareDecision2026], [interventions]{.hl-blue} [@fadikar2025developing], [forecasting]{.hl-blue} [@ozik2021population], [surveillance]{.hl-blue} [@ozik2025automation]
 
 ::: {.highlight-box}
-**Calibration is the point of departure** for all subsequent analyses.
+**Calibration is the basis** for all subsequent analyses.
 :::
 
 :::
