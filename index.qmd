@@ -171,7 +171,7 @@ CDPH Commissioner Allison Arwady, quoted in Chicago magazine's "67 Days to Lockd
 CityCOVID: 2.7 million agents moving hourly between 1.2 million locations in Chicago, built with Repast and run with EMEWS on Argonne's Theta supercomputer. From March to July 2020 the policy and epidemiology questions kept changing, from which mitigations to consider, to how to ease them, to place- and behavior-based risks, to reopening schools.
 :::
 
-## Why Calibrate Epi Models? {.text-xl}
+## Why Calibrate Epidemiological Models? {.text-xl}
 
 ::: {.slide-body}
 
@@ -198,10 +198,11 @@ This is the paper's framing: calibration is the point of departure, so getting i
 
 - Decision-makers need proper [uncertainty quantification (UQ)]{.hl-blue} to trust outcomes
 - Decision support requires [fast time-to-solution]{.hl-orange}
-- Complex simulation models require HPC resources → [limited simulation budget]{.hl-red}
+- Decision support + complex simulation models require HPC resources
+  - Still, not unlimited [simulation budgets]{.hl-red}, even at national laboratories
 
 ::: {.callout}
-Proper calibration drives [downstream modeling analyses]{.hl-amber}.
+Efficient and UQ-enabled calibration enables [decision-relevant modeling analyses]{.hl-amber}.
 :::
 
 :::
